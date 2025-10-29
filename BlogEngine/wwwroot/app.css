@@ -1,0 +1,227 @@
+h1:focus {
+    outline: none;
+}
+
+.mud-main-content {
+    padding-top: 1.5rem !important;
+    padding-bottom: 3rem !important;
+}
+
+/* Header wrapper with background image - sticky */
+.header-wrapper {
+    position: sticky;
+    top: 0;
+    background-color: var(--mud-palette-appbar-background);
+    background-image: url('/header_image.jpg');
+    background-size: cover;
+    background-position: center;
+    isolation: isolate;
+    z-index: 200;
+}
+
+.header-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(0,0,0);
+    opacity: .8;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.header-container {
+    width: 100%;
+    margin: 0;
+}
+
+.mud-typography-h3.header-main-text {
+    line-height: 2.0;
+    color: var(--mud-palette-primary-text);
+    font-family: "Jetbrains Mono", sans-serif;
+}
+
+.mud-typography-h5.home-page-sub-heading {
+    line-height: 1.5;
+    padding-bottom: 2rem;
+    color: var(--mud-palette-primary);
+    font-family: "Jetbrains Mono", sans-serif;
+}
+
+/* Custom Admin Drawer */
+.custom-drawer {
+    position: fixed;
+    left: 0;
+    top: 228px;
+    height: calc(100vh - 228px);
+    background-color: var(--mud-palette-drawer-background);
+    transition: all 0.3s ease-in-out;
+    z-index: 100;
+}
+
+.custom-drawer.drawer-expanded {
+    width: var(--mud-drawer-width-left, 240px);
+}
+
+.custom-drawer.drawer-collapsed {
+    width: 56px;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.drawer-toggle-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.custom-drawer.drawer-collapsed .drawer-toggle-header {
+    justify-content: center;
+    padding: 8px;
+    background-color: var(--mud-palette-drawer-background);
+    border-radius: 0 8px 8px 0;
+    border-bottom: none;
+}
+
+.drawer-content {
+    overflow-y: auto;
+    height: calc(100% - 64px);
+}
+
+/* Style for the active link */
+.custom-drawer .my-active-nav-link {
+    background-color: var(--mud-palette-info-darken) !important;
+    color: var(--mud-palette-drawer-text) !important;
+}
+
+/*Post Summary Cards*/
+.post-summary-description {
+    color: var(--mud-palette-secondary-lighten);
+}
+
+.post-summary-date-prefix{
+    color: var(--mud-palette-primary);
+}
+
+.mud-card-header.post-summary-header{
+    padding-top: 0px;
+    padding-bottom: 0px;
+}
+
+.post-summary-category{
+    color: var(--mud-palette-primary);
+}
+
+
+.mud-card-content.post-summary-tag-chips{
+    padding-top: 0px;
+    padding-bottom: 0px;
+}
+
+/*Admin Pages*/
+.admin-blog-list-container {
+    margin-top: 2rem;
+    max-width: 95% !important;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+/* Code block styling for Markdig */
+pre {
+    border-radius: 8px;
+    margin: 1em 0;
+    overflow-x: auto;
+}
+
+code {
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.9em;
+}
+
+pre code {
+    display: block;
+    padding: 1em;
+}
+
+/* Inline code */
+:not(pre) > code {
+    background-color: rgba(0, 0, 0, 0.05);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+/* App bar login/logout links */
+.appbar-link {
+    color: var(--mud-palette-appbar-text);
+    text-decoration: none;
+    font-family: 'Jetbrains Mono', 'Fira Code', monospace;
+    font-weight: 700;
+    font-size: 1.25rem;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.appbar-link:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+}
+
+/*Footer Styles*/
+.footer {
+    background-color: var(--mud-palette-appbar-background);
+    padding: 2rem 0;
+    margin-top: auto;
+    width: 100%;
+}
+
+.footer-text {
+    color: var(--mud-palette-appbar-text);
+}
+
+/* Pagination centering */
+.mud-pagination-div {
+    display: flex;
+    justify-content: center !important;
+    padding-top: 2rem;
+}
+
+/* Sidebar ordering - mobile first (sidebar on top) */
+.admin-drawer-spacer-item {
+    order: 1;
+}
+
+.sidebar-order-first {
+    order: 2;
+}
+
+.posts-order-second {
+    order: 3;
+}
+
+/* On large screens, reverse the order: spacer, posts, sidebar */
+@media (min-width: 1280px) {
+    .admin-drawer-spacer-item {
+        order: 1;
+    }
+    
+    .posts-order-second {
+        order: 2;
+    }
+    
+    .sidebar-order-first {
+        order: 3;
+    }
+}
+
+/* Home page grid spacing */
+.home-page-grid {
+    padding: 0 24px;
+}
+
+@media (min-width: 1280px) {
+    .home-page-grid {
+        padding: 0 48px;
+    }
+}

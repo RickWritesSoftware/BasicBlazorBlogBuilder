@@ -1,0 +1,53 @@
+﻿@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@using Markdig
+@using MudBlazor
+
+<MudContainer MaxWidth="MaxWidth.Large" >
+    @if (BlogPost == null)
+    {
+        <MudAlert Severity="Severity.Error">Blog post not found</MudAlert>
+    }
+    else
+    {
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h3" Class="mb-2">@BlogPost.Title</MudText>
+            <MudText Typo="Typo.caption" Class="mb-4">
+                Published on @BlogPost.PublishDate.ToShortDateString()
+                @if (BlogPost.Category != null)
+                {
+                    <span> in @BlogPost.Category.Name</span>
+                }
+            </MudText>
+            @if (BlogPost.Tags.Any())
+            {
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-4">
+                    @foreach (var tag in BlogPost.Tags)
+                    {
+                        <MudChip Color="Color.Primary" T="string" Size="Size.Small">@tag.Name</MudChip>
+                    }
+                </MudStack>
+            }
+                        
+            <MudDivider Class="my-4" />
+            
+            <MudMarkdown MarkdownPipeline="MarkdownPipeline" Value="@BlogPost.Content" />
+            
+            
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    [Parameter]
+    public BlogPost? BlogPost { get; set; }
+
+    private static readonly MarkdownPipeline MarkdownPipeline =
+        new MarkdownPipelineBuilder()
+            .UseAdvancedExtensions()
+            .UseDiagrams()
+            .UseMathematics()
+            .UseEmojiAndSmiley()
+            .UseFooters()
+            .Build();
+}

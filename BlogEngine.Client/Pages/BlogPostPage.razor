@@ -1,0 +1,49 @@
+@page "/post/{id}"
+@using BlogEngine.Client.Components
+@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@inject IBlogDataService api
+
+@if (isLoading)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (blogPost != null)
+{
+    <SingleBlogPost BlogPost="@blogPost" />
+}
+else
+{
+    <MudAlert Severity="Severity.Error">Blog post not found</MudAlert>
+}
+
+@code {
+    [Parameter]
+    public string? id { get; set; }
+
+    private BlogPost? blogPost;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrEmpty(id))
+        {
+            try
+            {
+                blogPost = await api.GetBlogPostAsync(id);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading blog post: {ex.Message}");
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+        else
+        {
+            isLoading = false;
+        }
+    }
+}

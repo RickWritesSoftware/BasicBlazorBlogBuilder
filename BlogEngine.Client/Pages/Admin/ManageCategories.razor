@@ -1,0 +1,89 @@
+﻿@layout AdminLayout
+@page "/admin/categories"
+@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@using BlogEngine.Client.Layout
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IBlogDataService api
+@inject IDialogService DialogService
+
+<MudContainer Style="margin-left: 0;">
+    
+    <MudPaper Class="pa-4" Style="max-width: 600px;">
+        <MudText Typo="Typo.h3" Class="mb-4">Manage Categories</MudText>
+        <EditForm Model="@this">
+            <MudStack Spacing="3">
+                <!-- Delete Category Section -->
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudSelect T="string" @bind-Value="selectedCategoryId" Label="Select Category to Delete" Variant="Variant.Outlined" Style="flex: 1;">
+                        @foreach (var category in Categories)
+                        {
+                            <MudSelectItem T="string" Value="@category.Id">@category.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="DeleteCategory" Disabled="@(string.IsNullOrEmpty(selectedCategoryId))" Style="height: 56px;">Delete</MudButton>
+                </MudStack>
+
+                <!-- Add Category Section -->
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField @bind-Value="newCategoryName" Label="New Category Name" Variant="Variant.Outlined" Style="flex: 1;"></MudTextField>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddCategory" Disabled="@(string.IsNullOrWhiteSpace(newCategoryName))" Style="height: 56px;">Add</MudButton>
+                </MudStack>
+            </MudStack>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+
+@code {
+    public List<Category> Categories = new();
+    private string? selectedCategoryId;
+    private string? newCategoryName;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        Categories = await api.GetCategoriesAsync() ?? new();
+    }
+
+    private async Task DeleteCategory()
+    {
+        if (string.IsNullOrEmpty(selectedCategoryId))
+            return;
+
+        var categoryToDelete = Categories.FirstOrDefault(c => c.Id == selectedCategoryId);
+        if (categoryToDelete == null)
+            return;
+
+        bool? result = await DialogService.ShowMessageBox(
+            "Confirm Deletion",
+            $"Are you sure you want to delete the category '{categoryToDelete.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            var deleted = await api.DeleteCategoryAsync(selectedCategoryId);
+            if (deleted)
+            {
+                Categories = await api.GetCategoriesAsync() ?? new();
+                selectedCategoryId = null;
+            }
+        }
+    }
+
+    private async Task AddCategory()
+    {
+        if (string.IsNullOrWhiteSpace(newCategoryName))
+            return;
+
+        var newCategory = new Category { Name = newCategoryName };
+        var created = await api.UpsertCategoryAsync(newCategory);
+
+        if (created != null)
+        {
+            Categories = await api.GetCategoriesAsync() ?? new();
+            newCategoryName = null;
+        }
+    }
+}

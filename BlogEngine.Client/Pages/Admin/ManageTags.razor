@@ -1,0 +1,89 @@
+﻿@layout AdminLayout
+@page "/admin/tags"
+@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@using BlogEngine.Client.Layout
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IBlogDataService api
+@inject IDialogService DialogService
+
+<MudContainer Style="margin-left: 0;">
+
+    <MudPaper Class="pa-4" Style="max-width: 600px;">
+        <MudText Typo="Typo.h3" Class="mb-4">Manage Tags</MudText>
+        <EditForm Model="@this">
+            <MudStack Spacing="3">
+                <!-- Delete Category Section -->
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudSelect T="string" @bind-Value="selectedTagId" Label="Select Tag to Delete" Variant="Variant.Outlined" Style="flex: 1;">
+                        @foreach (var tag in Tags)
+                        {
+                            <MudSelectItem T="string" Value="@tag.Id">@tag.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="DeleteTag" Disabled="@(string.IsNullOrEmpty(selectedTagId))" Style="height: 56px;">Delete</MudButton>
+                </MudStack>
+
+                <!-- Add Category Section -->
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField @bind-Value="newTagName" Label="New Tag Name" Variant="Variant.Outlined" Style="flex: 1;"></MudTextField>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddTag" Disabled="@(string.IsNullOrWhiteSpace(newTagName))" Style="height: 56px;">Add</MudButton>
+                </MudStack>
+            </MudStack>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+
+@code {
+    public List<Tag> Tags = new();
+    private string? selectedTagId;
+    private string? newTagName;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        Tags = await api.GetTagsAsync() ?? new();
+    }
+
+    private async Task DeleteTag()
+    {
+        if (string.IsNullOrEmpty(selectedTagId))
+            return;
+
+        var tagToDelete = Tags.FirstOrDefault(t => t.Id == selectedTagId);
+        if (tagToDelete == null)
+            return;
+
+        bool? result = await DialogService.ShowMessageBox(
+            "Confirm Deletion",
+            $"Are you sure you want to delete the tag '{tagToDelete.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            var deleted = await api.DeleteTagAsync(selectedTagId);
+            if (deleted)
+            {
+                Tags = await api.GetTagsAsync() ?? new();
+                selectedTagId = null;
+            }
+        }
+    }
+
+    private async Task AddTag()
+    {
+        if (string.IsNullOrWhiteSpace(newTagName))
+            return;
+
+        var newTag = new Tag { Name = newTagName };
+        var created = await api.UpsertTagAsync(newTag);
+
+        if (created != null)
+        {
+            Tags = await api.GetTagsAsync() ?? new();
+            newTagName = null;
+        }
+    }
+}

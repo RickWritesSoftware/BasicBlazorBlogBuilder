@@ -1,0 +1,64 @@
+@using System.Security.Claims
+@using BlogEngine.Client.Services
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject DarkModeService DarkModeService
+@implements IDisposable
+
+<MudAppBar Elevation="0" Style="background-color: transparent; position: relative; z-index: 2;">
+    <NavLink href="/" class="appbar-link" style="color: inherit; text-decoration: none;">Home</NavLink>
+    <MudSpacer />
+    <MudIconButton Icon="@(DarkModeService.IsDarkMode ? @Icons.Material.Filled.LightMode : @Icons.Material.Filled.DarkMode)"
+                   Color="Color.Inherit"
+                   OnClick="ToggleDarkMode"
+                   Title="@(DarkModeService.IsDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode")" />
+    <AuthorizeView>
+        <Authorized>
+            <span class="appbar-link" style="margin-right: 1rem;">@_userEmail</span>
+            <a href="authentication/logout" class="appbar-link">Log out</a>
+        </Authorized>        
+    </AuthorizeView>
+</MudAppBar>
+<div class="header-container" style="position: relative; z-index: 2;">
+    <MudContainer MaxWidth="MaxWidth.Large">
+        <MudText Class="header-main-text" Typo="Typo.h3" HtmlTag="h1" Align="Align.Center">Basic Blazor Blog Builder</MudText>
+        <MudText Class="home-page-sub-heading" Typo="Typo.h5" Align="Align.Center">A simple blogging platform for C# developers</MudText>
+    </MudContainer>
+</div>
+
+@code {
+    private string _userEmail = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            _userEmail = user.FindFirst(ClaimTypes.Email)?.Value 
+                ?? user.FindFirst("email")?.Value 
+                ?? user.FindFirst(ClaimTypes.Name)?.Value
+                ?? user.FindFirst("name")?.Value
+                ?? user.Identity?.Name 
+                ?? string.Empty;
+        }
+
+        // Subscribe to dark mode changes
+        DarkModeService.OnChange += OnDarkModeChanged;
+    }
+
+    private void OnDarkModeChanged()
+    {
+        StateHasChanged();
+    }
+
+    private async Task ToggleDarkMode()
+    {
+        await DarkModeService.ToggleDarkModeAsync();
+    }
+
+    public void Dispose()
+    {
+        DarkModeService.OnChange -= OnDarkModeChanged;
+    }
+}

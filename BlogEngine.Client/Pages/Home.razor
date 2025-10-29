@@ -1,0 +1,261 @@
+@page "/"
+@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@using MudBlazor
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.WebAssembly.Services
+@inject IBlogDataService api
+@inject PersistentComponentState ApplicationState
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>Home</PageTitle>
+
+<MudGrid Justify="Justify.Center" Class="home-page-grid">
+    <!-- Left spacer for admin drawer - hidden on mobile -->
+    <MudItem xs="0" lg="2" Class="admin-drawer-spacer-item"></MudItem>
+
+    <!-- Right sidebar - appears first on mobile (above posts) -->
+    <MudItem xs="12" lg="2" Class="sidebar-order-first">
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudText Typo="Typo.h6" Class="mb-2">About</MudText>
+            <MudText Typo="Typo.body2">
+                Welcome to my blog! Here you'll find articles about software development, technology, and more.
+            </MudText>
+            <MudDivider Class="my-4" />
+            <MudText Typo="Typo.h6" Class="mb-2">Filter by Category</MudText>
+            <MudSelect T="string"
+                       Value="@selectedCategoryId"
+                       ValueChanged="@OnCategoryChanged"
+                       Label="Category"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Placeholder="All Categories"
+                       Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">All Categories</MudSelectItem>
+                @if (categories != null)
+                {
+                    @foreach (var category in categories)
+                    {
+                        <MudSelectItem T="string" Value="@category.Id">@category.Name</MudSelectItem>
+                    }
+                }
+            </MudSelect>
+
+            <MudDivider Class="my-4" />
+
+            <MudText Typo="Typo.h6" Class="mb-2">Filter by Tags</MudText>
+            @if (tags != null && tags.Any())
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var tag in tags)
+                    {
+                        <MudChip Color="@(selectedTagId == tag.Id ? Color.Info : Color.Primary)"
+                                 Variant="@(selectedTagId == tag.Id ? Variant.Outlined : Variant.Filled)"
+                                 T="string"
+                                 Size="Size.Small"
+                                 OnClick="@(() => OnTagChanged(selectedTagId == tag.Id ? null : tag.Id))">
+                            @tag.Name
+                        </MudChip>
+                    }
+                </div>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <!-- Main content area with posts -->
+    <MudItem xs="12" lg="6" Class="posts-order-second">
+        <MudGrid Justify="Justify.Center">
+            @if (posts != null)
+            {
+                @foreach (var post in posts)
+                {
+                    <MudItem xs="12" lg="6" Style="display:flex;">
+                        <MudCard Class="post-summary-card rounded-lg" Style="height:100%" Elevation="4">
+                            <MudCardContent>
+                                <MudText Class="post-summary-date">
+                                    <span class="post-summary-date-prefix">Published on: </span>@post.PublishDate @if (post.Category != null)
+                                    {
+                                        <span> in </span>
+
+                                        <span class="post-summary-category"> @post.Category.Name </span>
+                                    }
+                                </MudText>
+                            </MudCardContent>
+                            <MudCardHeader Class="post-summary-header">
+                                <CardHeaderContent>
+                                    <MudText Typo="Typo.h6">@post.Title</MudText>
+                                </CardHeaderContent>
+                            </MudCardHeader>
+                            <MudCardContent>
+                                <MudText Class="post-summary-description">@post.Description</MudText>
+                            </MudCardContent>
+                            <MudCardContent Class="post-summary-tag-chips">
+                                @foreach (var tag in post.Tags)
+                                {
+                                    <MudChip Color="Color.Primary" T="string" Size="Size.Small">@tag.Name</MudChip>
+                                }
+                            </MudCardContent>
+                            <MudCardActions>
+                                <MudButton Href="@($"/post/{post.Id}")" Variant="Variant.Text" Color="Color.Primary">Read post</MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                }
+            }
+        </MudGrid>
+
+        @if (totalPages > 1)
+        {
+            <div class="mud-pagination-div">
+                <MudPagination Class="mt-4" Count="@totalPages" Selected="@currentPage" SelectedChanged="OnPageChanged" />
+            </div>
+        }
+    </MudItem>
+</MudGrid>
+
+
+@code {
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? selectedCategoryId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tag")]
+    public string? selectedTagId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int currentPage { get; set; } = 1;
+
+    public List<BlogPost>? posts { get; set; }
+    public List<Category>? categories { get; set; }
+    public List<Tag>? tags { get; set; }
+    private PersistingComponentStateSubscription persistingSubscription;
+    private int postsPerPage = 5;
+    private int totalPosts = 0;
+    private int totalPages => (int)Math.Ceiling((double)totalPosts / postsPerPage);
+
+    // Track previous parameter values to detect changes
+    private string? _previousCategoryId;
+    private string? _previousTagId;
+    private int _previousPage;
+
+    protected async override Task OnInitializedAsync()
+    {
+        if (currentPage == 0)
+        {
+            currentPage = 1;
+        }
+
+        persistingSubscription = ApplicationState.RegisterOnPersisting(PersistData);
+
+        if (!ApplicationState.TryTakeFromJson<List<BlogPost>>("posts", out var restoredPosts) ||
+            !ApplicationState.TryTakeFromJson<List<Category>>("categories", out var restoredCategories) ||
+            !ApplicationState.TryTakeFromJson<List<Tag>>("tags", out var restoredTags) ||
+            !ApplicationState.TryTakeFromJson<int>("totalPosts", out var restoredTotalPosts))
+        {
+            // No persisted state, fetch from API
+            categories = await api.GetCategoriesAsync() ?? new List<Category>();
+            tags = await api.GetTagsAsync() ?? new List<Tag>();
+            await LoadPostsAsync();
+        }
+        else
+        {
+            // Restore from persisted state
+            posts = restoredPosts;
+            categories = restoredCategories;
+            tags = restoredTags;
+            totalPosts = restoredTotalPosts;
+            // Note: currentPage, selectedCategoryId, selectedTagId come from query parameters
+        }
+
+        // Initialize previous values
+        _previousCategoryId = selectedCategoryId;
+        _previousTagId = selectedTagId;
+        _previousPage = currentPage;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (currentPage == 0) { currentPage = 1; }
+
+        // Check if any query parameters have changed
+        bool parametersChanged = _previousCategoryId != selectedCategoryId ||
+                                 _previousTagId != selectedTagId ||
+                                 _previousPage != currentPage;
+
+        if (parametersChanged)
+        {
+            // Ensure categories and tags are loaded
+            if (categories == null || tags == null)
+            {
+                categories = await api.GetCategoriesAsync() ?? new List<Category>();
+                tags = await api.GetTagsAsync() ?? new List<Tag>();
+            }
+
+            await LoadPostsAsync();
+
+            // Update previous values
+            _previousCategoryId = selectedCategoryId;
+            _previousTagId = selectedTagId;
+            _previousPage = currentPage;
+        }
+    }
+
+    private async Task OnCategoryChanged(string? categoryId)
+    {
+        selectedCategoryId = categoryId;
+        currentPage = 1;
+
+        UpdateUrl();
+        StateHasChanged();
+    }
+
+    private async Task OnTagChanged(string? tagId)
+    {
+        selectedTagId = tagId;
+        currentPage = 1;
+
+        UpdateUrl();
+        StateHasChanged();
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        currentPage = page;
+
+        UpdateUrl();
+        StateHasChanged();
+    }
+
+    private void UpdateUrl()
+    {
+        var uri = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["category"] = selectedCategoryId,
+            ["tag"] = selectedTagId,
+            ["page"] = currentPage > 1 ? currentPage : null
+        });
+        Navigation.NavigateTo(uri);
+    }
+
+    private async Task LoadPostsAsync()
+    {
+        int startIndex = (currentPage - 1) * postsPerPage;
+        posts = await api.GetBlogPostsAsync(postsPerPage, startIndex, Enums.BlogPostSortFieldOption.PublishDate, SortDirection.Descending, selectedCategoryId, selectedTagId);
+        totalPosts = await api.GetBlogPostCountAsync(selectedCategoryId, selectedTagId);
+    }
+
+    private Task PersistData()
+    {
+        ApplicationState.PersistAsJson("posts", posts);
+        ApplicationState.PersistAsJson("categories", categories);
+        ApplicationState.PersistAsJson("tags", tags);
+        ApplicationState.PersistAsJson("totalPosts", totalPosts);
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        persistingSubscription.Dispose();
+    }
+}

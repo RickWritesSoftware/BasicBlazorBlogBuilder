@@ -1,0 +1,395 @@
+﻿@layout AdminLayout
+@page "/admin/blogpost/new"
+@page "/admin/blogpost/{id}"
+@using BlogEngine.Client.Components
+@using BlogEngine.Client.DTOs
+@using BlogEngine.Client.Interfaces
+@using BlogEngine.Client.Layout
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles ="Admin")]
+@inject IBlogDataService api
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject PersistentComponentState ApplicationState
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="mt-4">
+    
+
+    @if (isLoading)
+    {
+        <MudProgressCircular Indeterminate="true" />
+    }
+    else if (blogPost != null)
+    {
+         <MudGrid>
+             <MudItem xs="12" lg="6">
+                <MudText Typo="Typo.h4" Class="mb-4">@(string.IsNullOrEmpty(id) ? "Create New Blog Post" : "Edit Blog Post")</MudText>
+            </MudItem>
+            <MudItem xs="12" lg="6">
+                <MudText Typo="Typo.h4" Class="mb-4">Live Preview</MudText>
+            </MudItem>
+
+        </MudGrid>
+        <MudGrid>
+            
+            <!-- Left side: Edit Form -->
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-4">
+                    <EditForm Model="@blogPost" OnValidSubmit="HandleSubmit">
+                        <DataAnnotationsValidator />
+
+                        <MudTextField Label="Title"
+                                      @bind-Value="blogPost.Title"
+                                      @bind-Value:after="StateHasChanged"
+                                      For="@(() => blogPost.Title)"
+                                      Placeholder="Enter blog post title"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Class="mb-3"
+                                      DebounceInterval="300"
+                                      Immediate="false" />
+
+                        <MudTextField Label="Description"
+                                      @bind-Value="blogPost.Description"
+                                      @bind-Value:after="StateHasChanged"
+                                      For="@(() => blogPost.Description)"
+                                      Placeholder="Enter a brief description"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Lines="3"
+                                      Class="mb-3"
+                                      DebounceInterval="300"
+                                      Immediate="false" />
+
+                        <MudTextField Label="Content (Markdown)"
+                                      @bind-Value="blogPost.Content"
+                                      @bind-Value:after="StateHasChanged"
+                                      For="@(() => blogPost.Content)"
+                                      Placeholder="Enter blog post content in Markdown"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Lines="15"
+                                      Class="mb-3"
+                                      DebounceInterval="500"
+                                      Immediate="false" />
+
+                        <MudDatePicker Label="Publish Date"
+                                       @bind-Date="publishDate"
+                                       @bind-Date:after="OnPublishDateChanged"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Class="mb-3" />
+
+                        <MudSelect T="string"
+                                   Label="Category"
+                                   @bind-Value="selectedCategoryId"
+                                   @bind-Value:after="OnCategoryChanged"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Class="mb-3"
+                                   Placeholder="Select a category">
+                            <MudSelectItem T="string" Value="@((string?)null)">None</MudSelectItem>
+                            @if (categories != null)
+                            {
+                                @foreach (var category in categories)
+                                {
+                                    <MudSelectItem T="string" Value="@category.Id">@category.Name</MudSelectItem>
+                                }
+                            }
+                        </MudSelect>
+
+                        <MudText Typo="Typo.subtitle2" Class="mb-2">Tags</MudText>
+                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mb-3">
+                            @if (blogPost.Tags != null)
+                            {
+                                @foreach (var tag in blogPost.Tags)
+                                {
+                                    <MudChip T="string"
+                                             Color="Color.Primary"
+                                             Text="@tag.Name"
+                                             OnClose="@(() => RemoveTag(tag))" />
+                                }
+                            }
+                        </MudStack>
+
+                        <MudGrid Class="mt-2 mb-3">
+                            <MudItem xs="12" sm="8">
+                                <MudSelect T="string"
+                                           @bind-Value="selectedTagId"
+                                           Label="Add Tag"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Placeholder="Select a tag to add">
+                                    @if (availableTags != null)
+                                    {
+                                        @foreach (var tag in availableTags)
+                                        {
+                                            <MudSelectItem T="string" Value="@tag.Id">@tag.Name</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="4" Class="d-flex align-center">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Secondary"
+                                           OnClick="AddTag"
+                                           Disabled="@string.IsNullOrEmpty(selectedTagId)"
+                                           FullWidth="true">
+                                    Add Tag
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+
+                        <MudDivider Class="my-4" />
+
+                        <MudGrid>
+                            <MudItem xs="12" sm="6">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           ButtonType="ButtonType.Submit"
+                                           FullWidth="true">
+                                    @(string.IsNullOrEmpty(id) ? "Create" : "Update")
+                                </MudButton>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Default"
+                                           OnClick="Cancel"
+                                           FullWidth="true">
+                                    Cancel
+                                </MudButton>
+                            </MudItem>
+                        </MudGrid>
+
+                        <ValidationSummary />
+                    </EditForm>
+                </MudPaper>
+            </MudItem>
+
+            <!-- Right side: Live Preview -->
+            <MudItem xs="12" lg="6">
+                <SingleBlogPost BlogPost="@blogPost" />
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    [Parameter]
+    public string? id { get; set; }
+
+    private BlogPost? blogPost;
+    private List<Category>? categories;
+    private List<Tag>? allTags;
+    private List<Tag>? availableTags;
+    private string? selectedCategoryId;
+    private string? selectedTagId;
+    private DateTime? publishDate;
+    private bool isLoading = true;
+
+    private PersistingComponentStateSubscription persistingSubscription;
+
+    protected override async Task OnInitializedAsync()
+    {
+        persistingSubscription = ApplicationState.RegisterOnPersisting(PersistData);
+
+        // Try to restore persisted state first
+        if (!ApplicationState.TryTakeFromJson<BlogPost>("blogPost", out var restoredBlogPost) ||
+            !ApplicationState.TryTakeFromJson<List<Category>>("categories", out var restoredCategories) ||
+            !ApplicationState.TryTakeFromJson<List<Tag>>("allTags", out var restoredAllTags) ||
+            !ApplicationState.TryTakeFromJson<string>("selectedCategoryId", out var restoredCategoryId))
+        {
+            // No persisted state, fetch from API
+            isLoading = true;
+
+            try
+            {
+                // Load categories and tags
+                categories = await api.GetCategoriesAsync();
+                allTags = await api.GetTagsAsync();
+
+                // Load existing blog post if id is provided
+                if (!string.IsNullOrEmpty(id))
+                {
+                    blogPost = await api.GetBlogPostAsync(id);
+                    if (blogPost != null)
+                    {
+                        // Ensure Tags list is initialized
+                        blogPost.Tags ??= new List<Tag>();
+                        
+                        selectedCategoryId = blogPost.Category?.Id;
+                        publishDate = blogPost.PublishDate;
+                    }
+                    else
+                    {
+                        // Blog post not found, navigate back
+                        Snackbar.Add("Blog post not found", Severity.Error);
+                        Navigation.NavigateTo("/admin/blogposts");
+                        return;
+                    }
+                }
+                else
+                {
+                    // Create new blog post
+                    blogPost = new BlogPost
+                    {
+                        PublishDate = DateTime.UtcNow,
+                        CreatedDate = DateTime.UtcNow,
+                        Tags = new List<Tag>(),
+                        Title = "New Blog Post",
+                        Description = "Enter a description...",
+                        Content = "Enter your content here in **Markdown** format..."
+                    };
+                    publishDate = blogPost.PublishDate;
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error loading data: {ex.Message}", Severity.Error);
+                Console.WriteLine($"Exception: {ex}");
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+        else
+        {
+            // Restore from persisted state
+            blogPost = restoredBlogPost;
+            categories = restoredCategories;
+            allTags = restoredAllTags;
+            selectedCategoryId = restoredCategoryId;
+            
+            if (blogPost != null)
+            {
+                // Ensure Tags list is initialized
+                blogPost.Tags ??= new List<Tag>();
+                publishDate = blogPost.PublishDate;
+            }
+            
+            isLoading = false;
+        }
+
+        UpdateAvailableTags();
+    }
+
+    private Task PersistData()
+    {
+        ApplicationState.PersistAsJson("blogPost", blogPost);
+        ApplicationState.PersistAsJson("categories", categories);
+        ApplicationState.PersistAsJson("allTags", allTags);
+        ApplicationState.PersistAsJson("selectedCategoryId", selectedCategoryId);
+        
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        persistingSubscription.Dispose();
+    }
+
+    private void UpdateAvailableTags()
+    {
+        if (allTags == null || blogPost == null)
+        {
+            availableTags = new List<Tag>();
+            return;
+        }
+
+        // Show only tags that aren't already added to the blog post
+        availableTags = allTags
+            .Where(t => !blogPost.Tags.Any(bt => bt.Id == t.Id))
+            .ToList();
+    }
+
+    private void AddTag()
+    {
+        if (string.IsNullOrEmpty(selectedTagId) || allTags == null || blogPost == null)
+            return;
+
+        var tagToAdd = allTags.FirstOrDefault(t => t.Id == selectedTagId);
+        if (tagToAdd != null && !blogPost.Tags.Any(t => t.Id == tagToAdd.Id))
+        {
+            blogPost.Tags.Add(tagToAdd);
+            selectedTagId = null;
+            UpdateAvailableTags();
+            StateHasChanged(); // Trigger re-render for preview
+        }
+    }
+
+    private void RemoveTag(Tag tag)
+    {
+        if (blogPost == null)
+            return;
+
+        blogPost.Tags.Remove(tag);
+        UpdateAvailableTags();
+        StateHasChanged(); // Trigger re-render for preview
+    }
+
+    private void OnCategoryChanged()
+    {
+        if (blogPost != null && categories != null)
+        {
+            blogPost.Category = categories.FirstOrDefault(c => c.Id == selectedCategoryId);
+            StateHasChanged(); // Trigger re-render for preview
+        }
+    }
+
+    private void OnPublishDateChanged()
+    {
+        if (blogPost != null && publishDate.HasValue)
+        {
+            blogPost.PublishDate = DateTime.SpecifyKind(publishDate.Value, DateTimeKind.Utc);
+            StateHasChanged(); // Trigger re-render for preview
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (blogPost == null)
+            return;
+
+        // Set the category based on selected ID
+        if (!string.IsNullOrEmpty(selectedCategoryId) && categories != null)
+        {
+            blogPost.Category = categories.FirstOrDefault(c => c.Id == selectedCategoryId);
+        }
+        else
+        {
+            blogPost.Category = null;
+        }
+
+        // Set publish date
+        blogPost.PublishDate = publishDate.HasValue
+       ? DateTime.SpecifyKind(publishDate.Value, DateTimeKind.Utc)
+       : DateTime.UtcNow;
+
+        // If creating new, ensure CreatedDate is set
+        if (string.IsNullOrEmpty(blogPost.Id))
+        {
+            blogPost.CreatedDate = DateTime.UtcNow;
+        }
+
+        // Save blog post
+        var result = await api.UpsertBlogPostAsync(blogPost);
+
+        if (result != null)
+        {
+            Snackbar.Add(string.IsNullOrEmpty(id) ? "Blog post created successfully" : "Blog post updated successfully", Severity.Success);
+            Navigation.NavigateTo("/admin/blogposts");
+        }
+        else
+        {
+            Snackbar.Add("Failed to save blog post", Severity.Error);
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/admin/blogposts");
+    }
+}

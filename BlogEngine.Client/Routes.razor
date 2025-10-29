@@ -1,0 +1,32 @@
+﻿<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(BlogEngine.Client.Program).Assembly }">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <MudContainer MaxWidth="MaxWidth.Medium" Class="mt-8">
+                        <MudAlert Severity="Severity.Warning">
+                            You do not have permission to access this page.
+                        </MudAlert>
+                    </MudContainer>
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <MudContainer MaxWidth="MaxWidth.Medium" Class="mt-8">
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                    <MudText Typo="Typo.body1" Class="mt-4">Checking authorization...</MudText>
+                </MudContainer>
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+}
