@@ -35,8 +35,12 @@ You will need the .NET 9 SDK installed on your machine, Docker Engine, and the E
     ```
     iv. Add the following to the "Allowed Callback URLs" section in Auth0 (ports should match launchSettings.json)
         - `https://localhost:7194/callback, http://localhost:5243/callback`
+
+
     v. Add the following to the "Allowed Logout URLS" in Auth0 (ports shoujld match launchSettings.json)
         - `https://localhost:7194/, http://localhost:5243/, https://localhost:7194, http://localhost:5243`
+
+
 2. In the BlogEngine project's Program.cs file, uncomment the minimal api endpoint at the bottom.
 1. Run the application
 1. Navigate to `https://localhost:7194/account/login` 
